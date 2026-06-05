@@ -88,7 +88,10 @@ export default function ResultsTable({ results }: Props) {
           </thead>
           <tbody>
             {visible.map((r) => (
-              <tr key={r.index} className="border-t hover:bg-accent/30">
+              <tr
+                key={r.inspection_id ?? `${r.index}-${r.filename}`}
+                className="border-t hover:bg-accent/30"
+              >
                 <td className="p-3">
                   <Link
                     href={r.inspection_id ? `/history/${r.inspection_id}` : '#'}

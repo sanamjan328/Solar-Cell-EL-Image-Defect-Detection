@@ -28,6 +28,28 @@ class ClassItem(BaseModel):
     confidence: float
 
 
+class MeasurementItem(BaseModel):
+    metric: str
+    value: float
+    unit: str
+    calibrated: bool = False
+
+
+class ContourItem(BaseModel):
+    label: str
+    bbox: list[int]
+    area_px: float
+    perimeter_px: float
+    point_count: int
+    measurements: list[MeasurementItem] = []
+
+
+class AnalysisSummary(BaseModel):
+    contour_count: int = 0
+    calibration_note: str | None = None
+    contours: list[ContourItem] = []
+
+
 # ── Pipeline result (shared base) ─────────────────────────────────────────────
 
 class InspectionResult(BaseModel):
@@ -38,6 +60,7 @@ class InspectionResult(BaseModel):
     top_confidence: float | None = None
     all_classes: list[ClassItem] = []
     detections: list[DetectionItem] = []
+    analysis_summary: AnalysisSummary | None = None
     severity_score: float = 0.0
     pass_fail: str = "PASS"
 
@@ -106,16 +129,41 @@ class InspectionRecord(BaseModel):
     top_confidence: float | None = None
     all_classes: list[Any] | None = None
     detections: list[Any] | None = None
+    analysis_summary: dict[str, Any] | None = None
     severity_score: float | None = None
     pass_fail: str | None = None
     chatbot_answer: str | None = None
     report_path: str | None = None
 
 
+class ChatMessageRecord(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    created_at: datetime.datetime
+    role: str
+    content: str
+    inspection_id: int | None = None
+    image_path: str | None = None
+
+
+class ChatHistoryResponse(BaseModel):
+    count: int
+    items: list[ChatMessageRecord]
+
+
 class HistoryListResponse(BaseModel):
     """Paginated inspection list — for GET /api/history."""
     count: int
     items: list[InspectionRecord]
+
+
+class DeleteInspectionsRequest(BaseModel):
+    ids: list[int]
+
+
+class DeleteInspectionsResponse(BaseModel):
+    deleted: int
 
 
 # ── Health ────────────────────────────────────────────────────────────────────

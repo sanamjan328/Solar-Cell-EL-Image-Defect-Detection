@@ -3,7 +3,7 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
-from src.api.schemas import HistoryListResponse, InspectionRecord
+from src.api.schemas import DeleteInspectionsRequest, DeleteInspectionsResponse, HistoryListResponse, InspectionRecord
 from src.db import crud
 from src.db.session import get_db
 
@@ -33,6 +33,22 @@ def list_inspections(
         count=len(rows),
         items=[InspectionRecord.model_validate(r) for r in rows],
     )
+
+
+@router.delete(
+    "/api/history",
+    response_model=DeleteInspectionsResponse,
+    summary="Delete inspection records by ID",
+)
+def delete_inspections(
+    body: DeleteInspectionsRequest,
+    db: Session = Depends(get_db),
+) -> DeleteInspectionsResponse:
+    """Permanently delete one or more inspection records."""
+    if not body.ids:
+        raise HTTPException(status_code=422, detail="No IDs provided.")
+    deleted = crud.delete_inspections(db, body.ids)
+    return DeleteInspectionsResponse(deleted=deleted)
 
 
 @router.get(

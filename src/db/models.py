@@ -48,6 +48,7 @@ class Inspection(Base):
 
     # Detection output
     detections: Mapped[list | None] = mapped_column(JSON, nullable=True)
+    analysis_summary: Mapped[dict | None] = mapped_column(JSON, nullable=True)
 
     # Derived
     severity_score: Mapped[float | None] = mapped_column(Float, nullable=True)

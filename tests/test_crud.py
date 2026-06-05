@@ -22,7 +22,6 @@ import pytest
 from src.db import crud
 from src.db.models import ChatMessage, Inspection
 
-
 # ── Shared helpers ────────────────────────────────────────────────────────────
 
 

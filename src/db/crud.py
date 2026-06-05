@@ -35,6 +35,7 @@ def create_inspection(
         top_confidence=result.get("top_confidence"),
         all_classes=result.get("all_classes"),
         detections=result.get("detections"),
+        analysis_summary=result.get("analysis_summary"),
         severity_score=result.get("severity_score"),
         pass_fail=result.get("pass_fail"),
     )
@@ -86,6 +87,13 @@ def get_inspection_by_id(db: Session, inspection_id: int) -> Inspection | None:
     return db.get(Inspection, inspection_id)
 
 
+def delete_inspections(db: Session, ids: list[int]) -> int:
+    """Delete inspections by ID list. Returns number of rows deleted."""
+    deleted = db.query(Inspection).filter(Inspection.id.in_(ids)).delete(synchronize_session=False)
+    db.commit()
+    return deleted
+
+
 def get_recent_inspections(db: Session, limit: int = 20) -> list[Inspection]:
     """Return the most recent inspections (used for chatbot history context)."""
     return (
@@ -118,6 +126,20 @@ def save_chat_message(
 def get_chat_history(db: Session, limit: int = 100) -> list[ChatMessage]:
     return (
         db.query(ChatMessage)
+        .order_by(ChatMessage.created_at.asc())
+        .limit(limit)
+        .all()
+    )
+
+
+def get_chat_messages_for_inspection(
+    db: Session,
+    inspection_id: int,
+    limit: int = 50,
+) -> list[ChatMessage]:
+    return (
+        db.query(ChatMessage)
+        .filter(ChatMessage.inspection_id == inspection_id)
         .order_by(ChatMessage.created_at.asc())
         .limit(limit)
         .all()

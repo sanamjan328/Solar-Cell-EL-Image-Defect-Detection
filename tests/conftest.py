@@ -35,7 +35,6 @@ from src.db.models import Base
 from src.db.session import get_db
 from src.inference.pipeline import Pipeline, PipelineConfig
 
-
 # ── Image fixture ─────────────────────────────────────────────────────────────
 
 

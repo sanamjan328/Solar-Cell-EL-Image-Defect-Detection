@@ -39,3 +39,16 @@ def init_db() -> None:
     from src.db.models import Base  # noqa: PLC0415  (avoid circular at module level)
 
     Base.metadata.create_all(engine)
+    _ensure_runtime_columns()
+
+
+def _ensure_runtime_columns() -> None:
+    """Apply lightweight SQLite-compatible runtime migrations for new JSON fields."""
+    if not DATABASE_URL.startswith("sqlite"):
+        return
+
+    with engine.begin() as conn:
+        columns = conn.exec_driver_sql("PRAGMA table_info(inspections)").fetchall()
+        existing = {col[1] for col in columns}
+        if "analysis_summary" not in existing:
+            conn.exec_driver_sql("ALTER TABLE inspections ADD COLUMN analysis_summary JSON")

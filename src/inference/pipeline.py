@@ -39,23 +39,7 @@ import torch
 import yaml
 
 from src.data.dataset import CLASSES, IDX_TO_CLASS
-
-# ── Per-class severity weights (0–10) ─────────────────────────────────────────
-# Scores reflect impact on solar cell power output.
-_CLASS_SEVERITY: dict[str, float] = {
-    "short_circuit":          10.0,
-    "crack":                   9.0,
-    "star_crack":              9.0,
-    "black_core":              8.0,
-    "corner":                  7.0,
-    "horizontal_dislocation":  7.0,
-    "vertical_dislocation":    7.0,
-    "fragment":                6.0,
-    "thick_line":              5.0,
-    "finger":                  4.0,
-    "scratch":                 3.0,
-    "printing_error":          3.0,
-}
+from src.inference.severity import SeverityConfig, compute_severity_components
 
 # BGR colour palette — one per class (in CLASSES order)
 _CLASS_COLORS: list[tuple[int, int, int]] = [
@@ -101,6 +85,10 @@ class PipelineConfig:
 
     # Severity
     severity_threshold: float = 50.0
+    severity_detection_weight: float = 0.6
+    severity_classification_weight: float = 0.4
+    severity_detection_scale: float = 10.0
+    severity_classification_scale: float = 5.0
 
     @classmethod
     def from_yaml(cls, path: str | Path) -> PipelineConfig:
@@ -260,26 +248,35 @@ class Pipeline:
         Classification contributes 40 pts max (class_weight × confidence × 5).
         If only one source is available, its contribution is scaled to 0–100.
         """
-        det_raw = sum(
-            _CLASS_SEVERITY.get(d["label"], 5.0) * d["conf"] * 10.0
-            for d in detections
+        return self._compute_severity_details(cls_result, detections)["score"]
+
+    def _severity_config(self) -> SeverityConfig:
+        return SeverityConfig(
+            detection_weight=self.cfg.severity_detection_weight,
+            classification_weight=self.cfg.severity_classification_weight,
+            detection_scale=self.cfg.severity_detection_scale,
+            classification_scale=self.cfg.severity_classification_scale,
+            threshold=self.cfg.severity_threshold,
         )
-        det_score = min(100.0, det_raw)
 
-        top_class = cls_result.get("top_class")
-        top_conf = cls_result.get("top_confidence") or 0.0
-        cls_score = min(100.0, _CLASS_SEVERITY.get(top_class or "", 5.0) * top_conf * 5.0)
+    def _compute_severity_details(self, cls_result: dict, detections: list[dict]) -> dict:
+        return compute_severity_components(cls_result, detections, self._severity_config())
 
-        has_det = bool(detections)
-        has_cls = top_class is not None
+    def _run_analysis(self, gray: np.ndarray, detections: list[dict]) -> dict:
+        """Compute contour-based analysis for each detected ROI when available."""
+        try:
+            from src.analysis.contour_extractor import analyze_detection_contours  # noqa: PLC0415
+        except ImportError:
+            return {"contour_count": 0, "calibration_note": "analysis module unavailable", "contours": []}
 
-        if has_det and has_cls:
-            return round(0.6 * det_score + 0.4 * cls_score, 1)
-        if has_det:
-            return round(det_score, 1)
-        if has_cls:
-            return round(cls_score, 1)
-        return 0.0
+        contours = analyze_detection_contours(gray, detections)
+        return {
+            "contour_count": len(contours),
+            "calibration_note": (
+                "Measurements are reported in pixels unless a calibration factor is provided."
+            ),
+            "contours": contours,
+        }
 
     # ── Annotation ────────────────────────────────────────────────────────────
 
@@ -340,12 +337,12 @@ class Pipeline:
         gray = self._decode_and_clahe(image_bytes)
         cls_result = self._classify(gray)
         detections = self._detect(gray)
+        analysis_summary = self._run_analysis(gray, detections)
 
         annotated_bgr = self._annotate(gray, detections, cls_result)
         image_path, annotated_image_url = self._save_annotated(annotated_bgr, filename)
 
-        severity = self._compute_severity(cls_result, detections)
-        pass_fail = "FAIL" if severity > self.cfg.severity_threshold else "PASS"
+        severity_details = self._compute_severity_details(cls_result, detections)
 
         return {
             "image_path":          image_path,
@@ -354,8 +351,10 @@ class Pipeline:
             "top_confidence":      cls_result["top_confidence"],
             "all_classes":         cls_result["all_classes"],
             "detections":          detections,
-            "severity_score":      severity,
-            "pass_fail":           pass_fail,
+            "analysis_summary":    analysis_summary,
+            "severity_score":      severity_details["score"],
+            "severity_details":    severity_details,
+            "pass_fail":           severity_details["pass_fail"],
         }
 
 

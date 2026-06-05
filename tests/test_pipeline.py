@@ -23,7 +23,6 @@ from __future__ import annotations
 
 import io
 from pathlib import Path
-from unittest.mock import MagicMock, patch
 
 import cv2
 import numpy as np
@@ -37,7 +36,6 @@ from src.inference.pipeline import (
     get_default_pipeline,
     run_inspection,
 )
-
 
 # ── Fixtures ──────────────────────────────────────────────────────────────────
 

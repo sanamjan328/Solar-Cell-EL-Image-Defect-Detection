@@ -24,9 +24,6 @@ from __future__ import annotations
 
 from unittest.mock import MagicMock, patch
 
-import pytest
-
-
 # ── OpenAI mock helpers ───────────────────────────────────────────────────────
 
 
@@ -118,6 +115,7 @@ class TestInspect:
     def test_png_accepted(self, client):
         """PNG is in the allowed content types."""
         import io
+
         import numpy as np
         from PIL import Image
         buf = io.BytesIO()
@@ -200,7 +198,7 @@ class TestBatch:
         assert res.status_code >= 400
 
     def test_all_results_persisted_in_history(self, client, tiny_jpeg):
-        data = self._post_batch(client, tiny_jpeg, n=2).json()
+        self._post_batch(client, tiny_jpeg, n=2).json()
         history_count = client.get("/api/history").json()["count"]
         assert history_count >= 2
 
@@ -403,6 +401,16 @@ class TestChatTextOnly:
         # Text-only response is ChatTextResponse — no inspection_id
         assert "inspection_id" not in data
 
+    def test_openai_failure_returns_fallback_answer(self, client, tiny_jpeg):
+        client.post(
+            "/api/inspect",
+            files={"file": ("cell.jpg", tiny_jpeg, "image/jpeg")},
+        )
+        with patch("src.chatbot.agent.get_client", side_effect=RuntimeError("bad key")):
+            res = client.post("/api/chat", data={"message": "Any trends?"})
+        assert res.status_code == 200
+        assert "AI narrative is temporarily unavailable" in res.json()["answer"]
+
 
 # ── POST /api/chat (with image) ───────────────────────────────────────────────
 
@@ -485,3 +493,11 @@ class TestChatWithImage:
                 files={"image": ("cell.jpg", tiny_jpeg, "image/jpeg")},
             )
         mock_oa.responses.create.assert_called_once()
+
+    def test_image_only_message_is_accepted(self, client, tiny_jpeg):
+        with patch("src.chatbot.agent.get_client", return_value=_mock_openai()):
+            res = client.post(
+                "/api/chat",
+                files={"image": ("cell.jpg", tiny_jpeg, "image/jpeg")},
+            )
+        assert res.status_code == 200

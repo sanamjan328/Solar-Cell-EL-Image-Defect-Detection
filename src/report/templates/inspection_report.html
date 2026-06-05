@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Inspection Report #{{ inspection.id }}</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #f6f7fb;
+      --panel: #ffffff;
+      --ink: #162033;
+      --muted: #5d6780;
+      --line: #d8deea;
+      --accent: #0e7490;
+      --danger: #c2410c;
+      --ok: #15803d;
+      --warn: #b45309;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+      line-height: 1.55;
+    }
+    .page {
+      max-width: 1080px;
+      margin: 0 auto;
+      padding: 32px 20px 56px;
+    }
+    .hero, .panel {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 20px;
+      box-shadow: 0 20px 60px rgba(15, 23, 42, 0.06);
+    }
+    .hero {
+      padding: 28px;
+      display: grid;
+      gap: 24px;
+    }
+    .heroTop {
+      display: flex;
+      justify-content: space-between;
+      gap: 16px;
+      align-items: flex-start;
+    }
+    .eyebrow {
+      color: var(--accent);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      font-size: 12px;
+      font-weight: 700;
+      margin-bottom: 8px;
+    }
+    h1 {
+      margin: 0;
+      font-size: 32px;
+      line-height: 1.1;
+    }
+    .sub {
+      margin-top: 8px;
+      color: var(--muted);
+      font-size: 14px;
+    }
+    .badges {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .badge {
+      border-radius: 999px;
+      padding: 9px 14px;
+      font-size: 13px;
+      font-weight: 700;
+      border: 1px solid var(--line);
+      background: #f8fafc;
+    }
+    .badge.pass { color: var(--ok); }
+    .badge.fail { color: var(--danger); }
+    .badge.warning { color: var(--warn); }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(12, 1fr);
+      gap: 18px;
+      margin-top: 20px;
+    }
+    .span8 { grid-column: span 8; }
+    .span4 { grid-column: span 4; }
+    .span6 { grid-column: span 6; }
+    .span12 { grid-column: span 12; }
+    .panel { padding: 20px; }
+    .panel h2 {
+      margin: 0 0 14px;
+      font-size: 18px;
+    }
+    .metaGrid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+    .metaItem {
+      padding: 12px 14px;
+      border-radius: 14px;
+      background: #f8fafc;
+      border: 1px solid var(--line);
+    }
+    .metaItem label {
+      display: block;
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 4px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+    .metric {
+      font-weight: 700;
+      font-size: 16px;
+    }
+    .annotated {
+      width: 100%;
+      border-radius: 16px;
+      border: 1px solid var(--line);
+      display: block;
+      background: #0f172a;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 14px;
+    }
+    th, td {
+      padding: 10px 8px;
+      border-bottom: 1px solid var(--line);
+      vertical-align: top;
+      text-align: left;
+    }
+    th {
+      color: var(--muted);
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+    .note {
+      color: var(--muted);
+      font-size: 13px;
+      margin-top: 10px;
+    }
+    .analysis {
+      white-space: pre-wrap;
+      padding: 14px 16px;
+      border-radius: 16px;
+      border: 1px solid var(--line);
+      background: #f8fafc;
+      font-size: 14px;
+    }
+    @media (max-width: 900px) {
+      .span8, .span4, .span6, .span12 { grid-column: span 12; }
+      .heroTop { flex-direction: column; }
+      .metaGrid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <section class="hero">
+      <div class="heroTop">
+        <div>
+          <div class="eyebrow">Solar EL Inspection Report</div>
+          <h1>Inspection #{{ inspection.id }}</h1>
+          <div class="sub">
+            {{ inspection.image_filename }} · {{ inspection.created_at.strftime("%Y-%m-%d %H:%M UTC") if inspection.created_at else "n/a" }}
+          </div>
+        </div>
+        <div class="badges">
+          <div class="badge {{ 'fail' if inspection.pass_fail == 'FAIL' else 'pass' }}">
+            {{ inspection.pass_fail or "n/a" }}
+          </div>
+          <div class="badge {{ 'warning' if severity_details.tone == 'warning' else ('fail' if severity_details.tone == 'critical' else 'pass') }}">
+            Severity {{ "%.1f"|format(severity_details.score) }}/100
+          </div>
+        </div>
+      </div>
+
+      <div class="metaGrid">
+        <div class="metaItem">
+          <label>Source</label>
+          <div class="metric">{{ inspection.source }}</div>
+        </div>
+        <div class="metaItem">
+          <label>Top Class</label>
+          <div class="metric">
+            {{ inspection.top_class or "n/a" }}
+            {% if inspection.top_confidence is not none %}
+              ({{ "%.1f"|format(inspection.top_confidence * 100) }}%)
+            {% endif %}
+          </div>
+        </div>
+        <div class="metaItem">
+          <label>Detections</label>
+          <div class="metric">{{ detections|length }}</div>
+        </div>
+        <div class="metaItem">
+          <label>Contour Measurements</label>
+          <div class="metric">{{ contour_count }}</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="grid">
+      <div class="panel span8">
+        <h2>Annotated Image</h2>
+        {% if inspection.annotated_image_url %}
+          <img class="annotated" src="{{ inspection.annotated_image_url }}" alt="Annotated inspection image">
+        {% else %}
+          <p class="note">No annotated image available.</p>
+        {% endif %}
+      </div>
+
+      <div class="panel span4">
+        <h2>Inspection Summary</h2>
+        <div class="metaGrid">
+          <div class="metaItem">
+            <label>Question</label>
+            <div>{{ inspection.user_question or "No question recorded." }}</div>
+          </div>
+          <div class="metaItem">
+            <label>Verdict</label>
+            <div class="metric">{{ inspection.pass_fail or "n/a" }}</div>
+          </div>
+        </div>
+        {% if calibration_note %}
+          <p class="note">{{ calibration_note }}</p>
+        {% endif %}
+      </div>
+
+      <div class="panel span6">
+        <h2>Detection Results</h2>
+        {% if detections %}
+          <table>
+            <thead>
+              <tr>
+                <th>Class</th>
+                <th>Confidence</th>
+                <th>Bounding Box</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for detection in detections %}
+                <tr>
+                  <td>{{ detection.label }}</td>
+                  <td>{{ "%.1f"|format(detection.conf * 100) }}%</td>
+                  <td>{{ detection.bbox }}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        {% else %}
+          <p class="note">No detector regions were emitted for this inspection.</p>
+        {% endif %}
+      </div>
+
+      <div class="panel span6">
+        <h2>Classification Scores</h2>
+        {% if all_classes %}
+          <table>
+            <thead>
+              <tr>
+                <th>Class</th>
+                <th>Confidence</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for cls in all_classes %}
+                <tr>
+                  <td>{{ cls.class_name }}</td>
+                  <td>{{ "%.1f"|format(cls.confidence * 100) }}%</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        {% else %}
+          <p class="note">No classifier output was available.</p>
+        {% endif %}
+      </div>
+
+      <div class="panel span12">
+        <h2>Contour Analysis</h2>
+        {% if contours %}
+          <table>
+            <thead>
+              <tr>
+                <th>Label</th>
+                <th>Area</th>
+                <th>Perimeter</th>
+                <th>Measurements</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for contour in contours %}
+                <tr>
+                  <td>{{ contour.label }}</td>
+                  <td>{{ contour.area_px }} px²</td>
+                  <td>{{ contour.perimeter_px }} px</td>
+                  <td>
+                    {% for measurement in contour.measurements %}
+                      <div>{{ measurement.metric }}: {{ measurement.value }} {{ measurement.unit }}</div>
+                    {% endfor %}
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        {% else %}
+          <p class="note">No contour summaries were produced for the current detection set.</p>
+        {% endif %}
+      </div>
+
+      {% if inspection.chatbot_answer %}
+        <div class="panel span12">
+          <h2>AI Analysis</h2>
+          <div class="analysis">{{ inspection.chatbot_answer }}</div>
+        </div>
+      {% endif %}
+    </section>
+  </main>
+</body>
+</html>

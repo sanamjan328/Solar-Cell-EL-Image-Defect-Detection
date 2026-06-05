@@ -19,6 +19,7 @@ Uses the OpenAI Responses API (openai >= 2.x):
 from __future__ import annotations
 
 import base64
+import json
 import os
 from functools import lru_cache
 from typing import TYPE_CHECKING
@@ -65,6 +66,35 @@ def get_client():
             "Copy .env.example → .env and add your key."
         )
     return openai.OpenAI(api_key=api_key)
+
+
+def _fallback_text_answer(message: str, db: Session, exc: Exception) -> str:
+    """Return a deterministic text-only answer when the OpenAI call fails."""
+    from src.chatbot.memory import build_trend_context  # noqa: PLC0415
+
+    trend = build_trend_context(db)
+    if trend.get("total", 0) == 0:
+        return (
+            "I couldn't reach the AI assistant, and there are no saved inspections yet.\n\n"
+            f"Please check your OpenAI configuration and try again. Error: {exc}"
+        )
+
+    top_classes = trend.get("top_defect_classes") or []
+    top_class_text = (
+        ", ".join(f"{name} ({count})" for name, count in top_classes[:3])
+        if top_classes
+        else "n/a"
+    )
+    return (
+        "AI narrative is temporarily unavailable, so here is a database-only summary.\n\n"
+        f"Question: {message}\n"
+        f"Total inspections: {trend.get('total', 0)}\n"
+        f"PASS: {trend.get('passed', 0)} | FAIL: {trend.get('failed', 0)}\n"
+        f"Pass rate: {trend.get('pass_rate', 'n/a')}\n"
+        f"Average severity: {trend.get('avg_severity', 0)}/100\n"
+        f"Most common defect classes: {top_class_text}\n\n"
+        f"OpenAI error: {exc}"
+    )
 
 
 # ── Vision turn ───────────────────────────────────────────────────────────────
@@ -119,13 +149,25 @@ def chat_with_image(
         },
     ]
 
-    response = get_client().responses.create(
-        model=MODEL,
-        instructions=SYSTEM_PROMPT,
-        input=[{"role": "user", "content": user_content}],
-        max_output_tokens=MAX_TOKENS,
-    )
-    answer: str = response.output_text
+    try:
+        response = get_client().responses.create(
+            model=MODEL,
+            instructions=SYSTEM_PROMPT,
+            input=[{"role": "user", "content": user_content}],
+            max_output_tokens=MAX_TOKENS,
+        )
+        answer: str = response.output_text
+    except Exception as exc:
+        conf = result.get("top_confidence") or 0.0
+        answer = (
+            f"Inspection complete.\n\n"
+            f"• Verdict: **{result.get('pass_fail', 'N/A')}**\n"
+            f"• Top class: {result.get('top_class', 'n/a')} ({conf:.0%})\n"
+            f"• Severity: {result.get('severity_score', 0):.0f}/100\n"
+            f"• Detections: {len(result.get('detections', []))}\n\n"
+            f"*(AI narrative unavailable — set OPENAI_API_KEY in .env for full analysis. "
+            f"Error: {exc})*"
+        )
 
     # 4. Persist answer and both chat turns
     crud.update_inspection_answer(db, inspection.id, answer)
@@ -148,18 +190,52 @@ def chat_text_only(message: str, db: Session) -> str:
         The model's plain-text answer string.
     """
     from src.chatbot.memory import build_history_context  # noqa: PLC0415
+    from src.chatbot.tools import INSPECTION_TOOLS, dispatch_tool_call  # noqa: PLC0415
     from src.db import crud  # noqa: PLC0415
 
     context = build_history_context(db)
     user_text = f"{context}\n\nQuestion: {message}"
 
-    response = get_client().responses.create(
-        model=MODEL,
-        instructions=SYSTEM_PROMPT,
-        input=[{"role": "user", "content": user_text}],
-        max_output_tokens=MAX_TOKENS,
-    )
-    answer: str = response.output_text
+    try:
+        response = get_client().responses.create(
+            model=MODEL,
+            instructions=SYSTEM_PROMPT,
+            input=[{"role": "user", "content": user_text}],
+            tools=INSPECTION_TOOLS,
+            tool_choice="auto",
+            max_output_tokens=MAX_TOKENS,
+        )
+        answer = getattr(response, "output_text", "") or ""
+
+        function_calls = [
+            item
+            for item in getattr(response, "output", [])
+            if getattr(item, "type", "") == "function_call"
+        ]
+        if function_calls:
+            tool_outputs = []
+            for item in function_calls:
+                tool_result = dispatch_tool_call(item.name, item.arguments, db)
+                tool_outputs.append(
+                    {
+                        "type": "function_call_output",
+                        "call_id": item.call_id,
+                        "output": tool_result,
+                    }
+                )
+
+            follow_up = get_client().responses.create(
+                model=MODEL,
+                instructions=SYSTEM_PROMPT,
+                input=[
+                    {"role": "user", "content": user_text},
+                    {"role": "assistant", "content": json.dumps(tool_outputs)},
+                ],
+                max_output_tokens=MAX_TOKENS,
+            )
+            answer = getattr(follow_up, "output_text", "") or answer
+    except Exception as exc:
+        answer = _fallback_text_answer(message, db, exc)
 
     crud.save_chat_message(db, "user",      message)
     crud.save_chat_message(db, "assistant", answer)
@@ -178,4 +254,8 @@ def _format_result(r: dict) -> str:
     ]
     for i, d in enumerate(r.get("detections", [])[:6], 1):
         lines.append(f"  {i}. {d['label']} — conf {d['conf']:.1%}  bbox {d['bbox']}")
+    analysis = r.get("analysis_summary") or {}
+    contour_count = analysis.get("contour_count", 0)
+    if contour_count:
+        lines.append(f"Contours    : {contour_count} measured region(s)")
     return "\n".join(lines)

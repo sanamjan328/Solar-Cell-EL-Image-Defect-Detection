@@ -70,7 +70,6 @@ api = [
 
 # Inspection report export  (Phase 6)
 report = [
-    "reportlab>=4.1",
     "jinja2>=3.1",
 ]
 
