@@ -1,0 +1,19 @@
+.DS_Store
+.env
+.venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+.vscode/
+
+# Local data and generated ML artifacts
+data-set/
+outputs/
+runs/
+*.pt
+*.pth
+*.ckpt
+solar_inspection.db

@@ -1,0 +1,30 @@
+# ── Model ─────────────────────────────────────────────────────────────────────
+model: yolo11m.pt           # pretrained checkpoint; Ultralytics downloads on first use
+
+# ── Data preparation ──────────────────────────────────────────────────────────
+# detector.py converts data-set/EL2021 VOC XML → YOLO txt format into processed_dir.
+# Set force_prepare: true to re-run even if processed_dir already exists.
+el2021_root: data-set/EL2021
+processed_dir: data-set/processed/el2021_yolo_detection
+val_size: 0.15
+random_state: 42
+force_prepare: false
+
+# ── Training ──────────────────────────────────────────────────────────────────
+epochs: 100
+imgsz: 640
+batch: 8                    # fits 16 GB RAM; lower to 4 if OOM
+device: mps                 # mps | cpu | 0 (CUDA)
+patience: 30                # early-stop if no mAP improvement for this many epochs
+
+# ── Augmentation (Ultralytics built-in) ───────────────────────────────────────
+cos_lr: true
+mosaic: 1.0
+copy_paste: 0.1             # effective for small defects
+mixup: 0.0
+flipud: 0.0                 # vertical flip off by default; enable if dataset warrants
+
+# ── Output ────────────────────────────────────────────────────────────────────
+project: outputs/runs
+name: el2021_detection_v2
+exist_ok: false             # set true to resume / overwrite an existing run

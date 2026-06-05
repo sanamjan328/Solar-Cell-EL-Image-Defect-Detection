@@ -1,0 +1,20 @@
+# ── Model paths ───────────────────────────────────────────────────────────────
+# Set a path to null to disable that model (pipeline still runs with the other).
+classifier_checkpoint: outputs/models/classification_baseline_efficientnet_b0.pt
+classifier_arch: efficientnet_b0        # only needed for legacy checkpoints (no stored arch)
+classifier_img_size: 380               # must match training image size
+
+detector_weights: outputs/runs/el2021_detection_baseline/weights/best.pt
+detector_conf: 0.25
+detector_iou: 0.45
+detector_imgsz: 640
+
+# ── Runtime ───────────────────────────────────────────────────────────────────
+device: mps                             # mps | cpu | 0 (CUDA)
+
+# ── Storage ───────────────────────────────────────────────────────────────────
+uploads_dir: outputs/uploads            # annotated images written here
+
+# ── Severity ──────────────────────────────────────────────────────────────────
+# Score above this threshold → pass_fail = "FAIL"
+severity_threshold: 50.0

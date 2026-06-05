@@ -1,0 +1,37 @@
+# ── Architecture ──────────────────────────────────────────────────────────────
+arch: efficientnet_b4       # any timm model name; b0 was baseline, b4 recommended
+pretrained: true
+num_classes: 12
+img_size: 512
+dropout: 0.3                # classifier head drop_rate
+
+# ── Data ──────────────────────────────────────────────────────────────────────
+el2021_root: data-set/EL2021
+val_size: 0.15
+random_state: 42
+num_workers: 0              # keep 0 on MPS (fork-safety); raise to 2–4 on Linux/CUDA
+
+# ── Training ──────────────────────────────────────────────────────────────────
+epochs: 50
+batch_size: 32
+
+# ── Optimiser (AdamW) ─────────────────────────────────────────────────────────
+lr: 5.0e-4
+weight_decay: 1.0e-4
+
+# ── Two-phase fine-tuning ─────────────────────────────────────────────────────
+# Phase 1: only the classifier head is trained for warmup_epochs epochs.
+# Phase 2: backbone unfrozen with backbone_lr_scale * lr; head keeps lr.
+warmup_epochs: 3
+backbone_lr_scale: 0.1     # backbone LR = lr * backbone_lr_scale in phase 2
+
+# ── LR schedule (cosine, applied in phase 2 only) ─────────────────────────────
+min_lr: 1.0e-6
+
+# ── Loss ──────────────────────────────────────────────────────────────────────
+use_class_weights: true     # inverse-frequency weights for CrossEntropyLoss
+label_smoothing: 0.1
+
+# ── Output ────────────────────────────────────────────────────────────────────
+output_dir: outputs/models
+run_name: classification_efficientnet_b4

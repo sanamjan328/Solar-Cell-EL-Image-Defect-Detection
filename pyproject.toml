@@ -1,0 +1,106 @@
+[project]
+name = "solar-el-defect"
+version = "0.1.0"
+description = "Solar cell EL image defect detection — classification, detection, contour, report"
+requires-python = ">=3.12"
+
+# Minimal runtime deps needed for every notebook
+dependencies = [
+    "numpy>=1.26",
+    "pandas>=2.2",
+    "pillow>=10.3",
+    "matplotlib>=3.8",
+    "seaborn>=0.13",
+    "ipykernel>=6.29",
+    "ipywidgets>=8.1",
+    "openai>=2.41.0",
+    "python-dotenv>=1.2.2",
+]
+
+# ── Dependency groups (install with: uv sync --group <name>) ──────────────────
+
+[dependency-groups]
+
+# Interactive notebooks
+notebook = [
+    "jupyterlab>=4.2",
+    "nbformat>=5.10",
+]
+
+# Computer vision & image utilities
+cv = [
+    "opencv-python>=4.9",
+    "albumentations>=1.4",
+    "imagehash>=4.3",
+    "scikit-image>=0.23",
+]
+
+# Core ML / deep learning
+ml = [
+    "torch>=2.3",
+    "torchvision>=0.18",
+    "timm>=1.0",
+    "transformers>=4.40",
+    "scikit-learn>=1.4",
+    "optuna>=3.6",
+    "grad-cam>=1.5",
+    "umap-learn>=0.5",
+]
+
+# Extra visualisation
+viz = [
+    "plotly>=5.20",
+]
+
+# Object detection (YOLOv11 + RT-DETR)
+detection = [
+    "ultralytics>=8.2",
+]
+
+# REST API  (Phase 7)
+api = [
+    "fastapi>=0.111",
+    "uvicorn[standard]>=0.29",
+    "python-multipart>=0.0.9",
+    "sqlalchemy>=2.0",
+    "pydantic>=2.7",
+    "celery>=5.3",
+    "redis>=5.0",
+]
+
+# Inspection report export  (Phase 6)
+report = [
+    "reportlab>=4.1",
+    "jinja2>=3.1",
+]
+
+# Developer tooling
+dev = [
+    "pytest>=8.2",
+    "ruff>=0.5",
+    "mypy>=1.10",
+]
+
+# ── uv config ─────────────────────────────────────────────────────────────────
+[tool.uv]
+managed = true
+package = false   # no installable Python package yet; src/ added in Phase 2
+
+# ── Build system (needed for `uv build`/editable installs) ───────────────────
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+# ── Pytest config ─────────────────────────────────────────────────────────────
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]   # makes `src.*` importable without install
+
+# ── Ruff lint config ──────────────────────────────────────────────────────────
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP"]
+ignore = ["E501"]
