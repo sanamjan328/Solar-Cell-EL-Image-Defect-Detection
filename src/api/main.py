@@ -20,8 +20,15 @@ Interactive docs:  http://localhost:8000/docs
 
 from __future__ import annotations
 
-from contextlib import asynccontextmanager
 from pathlib import Path
+
+# Load .env before any local import that reads env vars at module level
+# (e.g. src/db/session.py reads DATABASE_URL on import).
+from dotenv import load_dotenv
+
+load_dotenv(Path(__file__).parents[2] / ".env", override=True)
+
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware

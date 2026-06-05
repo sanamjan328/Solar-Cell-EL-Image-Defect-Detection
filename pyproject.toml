@@ -103,3 +103,7 @@ target-version = "py312"
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP"]
 ignore = ["E501"]
+
+[tool.ruff.lint.per-file-ignores]
+# load_dotenv() must run before local imports that read env vars at module level
+"src/api/main.py" = ["E402"]

@@ -1,32 +1,19 @@
 import { useState, useCallback } from 'react'
-import useSWR from 'swr'
-
 import { getChatHistory, sendChatMessage } from '@/lib/api'
 import type { ChatResponse, LocalMessage } from '@/lib/types'
 
-const fetchHistory = () => getChatHistory({ limit: 100 })
-
-function toLocalTimestamp(timestamp: string): Date {
-  const date = new Date(timestamp)
-  return Number.isNaN(date.getTime()) ? new Date() : date
+function toLocalTimestamp(ts: string): Date {
+  const d = new Date(ts)
+  return Number.isNaN(d.getTime()) ? new Date() : d
 }
 
 export function useChat() {
   const [messages, setMessages] = useState<LocalMessage[]>([])
+  const [recoveredMessages, setRecoveredMessages] = useState<LocalMessage[]>([])
+  const [recoveredLabel, setRecoveredLabel] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
+  const [loadingHistory, setLoadingHistory] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const { data: history, mutate } = useSWR('chat-history', fetchHistory, {
-    revalidateOnFocus: false,
-  })
-
-  const persistedMessages: LocalMessage[] = (history?.items ?? []).map((item) => ({
-    role: item.role,
-    content: item.content,
-    timestamp: toLocalTimestamp(item.created_at),
-    persistedId: item.id,
-  }))
-
-  const combinedMessages = [...persistedMessages, ...messages]
 
   const send = useCallback(async (content: string, image?: File) => {
     const userMsg: LocalMessage = {
@@ -48,13 +35,57 @@ export function useChat() {
         timestamp: new Date(),
       }
       setMessages((prev) => [...prev, assistantMsg])
-      await mutate()
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Unknown error')
     } finally {
       setLoading(false)
     }
-  }, [mutate])
+  }, [])
 
-  return { messages: combinedMessages, loading, error, send }
+  const loadHistory = useCallback(
+    async (params: { year?: number; month?: number; day?: number }) => {
+      setLoadingHistory(true)
+      setError(null)
+      try {
+        const data = await getChatHistory({ limit: 200, ...params })
+        const loaded: LocalMessage[] = data.items.map((item) => ({
+          role: item.role as 'user' | 'assistant',
+          content: item.content,
+          timestamp: toLocalTimestamp(item.created_at),
+          persistedId: item.id,
+        }))
+        setRecoveredMessages(loaded)
+        const parts: string[] = []
+        if (params.year) parts.push(String(params.year))
+        if (params.month)
+          parts.push(
+            new Date(2000, params.month - 1).toLocaleString('default', { month: 'long' })
+          )
+        if (params.day) parts.push(`Day ${params.day}`)
+        setRecoveredLabel(parts.length > 0 ? parts.join(' · ') : 'All time')
+      } catch (e) {
+        setError(e instanceof Error ? e.message : 'Unknown error')
+      } finally {
+        setLoadingHistory(false)
+      }
+    },
+    []
+  )
+
+  const clearHistory = useCallback(() => {
+    setRecoveredMessages([])
+    setRecoveredLabel(null)
+  }, [])
+
+  return {
+    messages,
+    recoveredMessages,
+    recoveredLabel,
+    loading,
+    loadingHistory,
+    error,
+    send,
+    loadHistory,
+    clearHistory,
+  }
 }

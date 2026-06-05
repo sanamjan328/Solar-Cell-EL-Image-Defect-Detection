@@ -60,12 +60,15 @@ async def chat(
 def get_chat_history(
     limit: int = Query(100, ge=1, le=500, description="Maximum chat messages to return"),
     inspection_id: int | None = Query(None, description="Optional inspection filter"),
+    year: int | None = Query(None, ge=2000, le=2100, description="Filter by year (e.g. 2026)"),
+    month: int | None = Query(None, ge=1, le=12, description="Filter by month (1–12)"),
+    day: int | None = Query(None, ge=1, le=31, description="Filter by day of month (1–31)"),
     db: Session = Depends(get_db),
 ) -> ChatHistoryResponse:
     if inspection_id is not None:
         rows = crud.get_chat_messages_for_inspection(db, inspection_id=inspection_id, limit=limit)
     else:
-        rows = crud.get_chat_history(db, limit=limit)
+        rows = crud.get_chat_history(db, limit=limit, year=year, month=month, day=day)
     return ChatHistoryResponse(
         count=len(rows),
         items=[ChatMessageRecord.model_validate(row) for row in rows],

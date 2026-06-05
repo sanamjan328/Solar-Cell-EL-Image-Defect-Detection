@@ -7,6 +7,7 @@ No business logic lives here — only read/write operations.
 
 from __future__ import annotations
 
+from sqlalchemy import extract
 from sqlalchemy.orm import Session
 
 from .models import ChatMessage, Inspection
@@ -123,13 +124,21 @@ def save_chat_message(
     return msg
 
 
-def get_chat_history(db: Session, limit: int = 100) -> list[ChatMessage]:
-    return (
-        db.query(ChatMessage)
-        .order_by(ChatMessage.created_at.asc())
-        .limit(limit)
-        .all()
-    )
+def get_chat_history(
+    db: Session,
+    limit: int = 100,
+    year: int | None = None,
+    month: int | None = None,
+    day: int | None = None,
+) -> list[ChatMessage]:
+    q = db.query(ChatMessage).order_by(ChatMessage.created_at.asc())
+    if year is not None:
+        q = q.filter(extract("year", ChatMessage.created_at) == year)
+    if month is not None:
+        q = q.filter(extract("month", ChatMessage.created_at) == month)
+    if day is not None:
+        q = q.filter(extract("day", ChatMessage.created_at) == day)
+    return q.limit(limit).all()
 
 
 def get_chat_messages_for_inspection(

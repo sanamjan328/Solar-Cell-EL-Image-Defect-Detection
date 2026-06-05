@@ -3,7 +3,12 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
-from src.api.schemas import DeleteInspectionsRequest, DeleteInspectionsResponse, HistoryListResponse, InspectionRecord
+from src.api.schemas import (
+    DeleteInspectionsRequest,
+    DeleteInspectionsResponse,
+    HistoryListResponse,
+    InspectionRecord,
+)
 from src.db import crud
 from src.db.session import get_db
 

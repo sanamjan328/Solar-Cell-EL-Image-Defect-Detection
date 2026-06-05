@@ -62,10 +62,16 @@ export async function getInspectionById(id: number): Promise<Inspection> {
 export async function getChatHistory(params?: {
   limit?: number
   inspection_id?: number
+  year?: number
+  month?: number
+  day?: number
 }): Promise<ChatHistoryResponse> {
   const query = new URLSearchParams()
   if (params?.limit) query.set('limit', String(params.limit))
   if (params?.inspection_id) query.set('inspection_id', String(params.inspection_id))
+  if (params?.year) query.set('year', String(params.year))
+  if (params?.month) query.set('month', String(params.month))
+  if (params?.day) query.set('day', String(params.day))
   const suffix = query.size ? `?${query.toString()}` : ''
   const res = await fetch(`/api/chat/history${suffix}`)
   if (!res.ok) throw new Error(await res.text())
